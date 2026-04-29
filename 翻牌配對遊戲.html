@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>翻牌配對遊戲</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #fff;
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px rgba(255, 105, 180, 0.8);
+            letter-spacing: 3px;
+        }
+
+        .mode-select {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+
+        .mode-btn {
+            padding: 20px 40px;
+            font-size: 1.2rem;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            color: white;
+        }
+
+        .mode-btn.single { background: linear-gradient(135deg, #4ecdc4, #3dbdb5); }
+        .mode-btn.multi { background: linear-gradient(135deg, #ff6b6b, #ee5a5a); }
+        .mode-btn.ai { background: linear-gradient(135deg, #a29bfe, #6c5ce7); }
+
+        .mode-btn:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .game-container {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .game-container.show { display: flex; }
+
+        .score-board {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 10px 30px;
+            border-radius: 15px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            margin-bottom: 20px;
+        }
+
+        .score {
+            color: #fff;
+            font-size: 1.3rem;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .score span { font-size: 1.8rem; color: #ffd700; }
+
+        .player-scores {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 15px;
+        }
+
+        .player-score { text-align: center; }
+        .player-score.p1 .score { color: #ff6b6b; }
+        .player-score.p1 .score span { color: #ff6b6b; }
+        .player-score.p2 .score { color: #4ecdc4; }
+        .player-score.p2 .score span { color: #4ecdc4; }
+        .player-score.ai .score { color: #a29bfe; }
+        .player-score.ai .score span { color: #a29bfe; }
+
+        .grid {
+            display: grid;
+            gap: 10px;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .grid.p1 { border-color: rgba(255, 107, 107, 0.5); }
+        .grid.p2 { border-color: rgba(78, 205, 196, 0.5); }
+        .grid.ai { border-color: rgba(162, 155, 254, 0.5); }
+
+        .cell {
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform 0.3s, background 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            background: rgba(255, 255, 255, 0.15);
+            border: 2px solid transparent;
+        }
+
+        .cell:hover:not(.flipped):not(.matched) {
+            transform: scale(1.05);
+            box-shadow: 0 5px 20px rgba(255, 105, 180, 0.5);
+        }
+
+        .cell.flipped {
+            background: linear-gradient(135deg, #fff 0%, #f0f0f0 100%);
+            border-color: #ffd700;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+        }
+
+        .cell.matched {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0);
+        }
+
+        .buttons {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        button.btn-restart {
+            padding: 12px 30px;
+            font-size: 1rem;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            background: linear-gradient(135deg, #ff6b6b, #ee5a5a);
+            color: white;
+        }
+
+        button.btn-restart:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 20px rgba(255, 107, 107, 0.5);
+        }
+
+        button.btn-back {
+            background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+        }
+
+        .winner {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            color: #fff;
+            padding: 40px 50px;
+            border-radius: 25px;
+            font-size: 2rem;
+            text-align: center;
+            display: none;
+            z-index: 100;
+            border: 4px solid #ffd700;
+            box-shadow: 0 0 60px rgba(255, 215, 0, 0.6);
+        }
+
+        .winner.show {
+            display: block;
+            animation: popIn 0.4s ease-out;
+        }
+
+        .winner-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 25px;
+        }
+
+        .winner-buttons button {
+            padding: 12px 25px;
+            font-size: 1rem;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+
+        .btn-replay {
+            background: linear-gradient(135deg, #4ecdc4, #3dbdb5);
+            color: white;
+        }
+
+        .btn-menu {
+            background: linear-gradient(135deg, #6c5ce7, #a29bfe);
+            color: white;
+        }
+
+        @keyframes popIn {
+            from { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+
+        .info {
+            color: rgba(255,255,255,0.7);
+            font-size: 0.9rem;
+            margin-top: 10px;
+        }
+
+        .moves {
+            display: flex;
+            gap: 40px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .player-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .player-title {
+            color: #fff;
+            font-size: 1.3rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .turn-indicator {
+            color: #ffd700;
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎴 翻牌配對 🎴</h1>
+    
+    <div class="mode-select" id="modeSelect">
+        <button class="mode-btn single" onclick="selectMode(1)">👤 單人遊戲</button>
+        <button class="mode-btn ai" onclick="selectMode(2)">🤖 對戰 AI</button>
+        <button class="mode-btn multi" onclick="selectMode(3)">👥 雙人對戰</button>
+    </div>
+    
+    <div class="game-container" id="gameContainer">
+        <div class="turn-indicator" id="turnIndicator" style="display: none;">玩家 1 的回合</div>
+        
+        <div class="score-board" id="scoreBoard">
+            <div class="score" id="singleScore">分數: <span id="score">0</span></div>
+        </div>
+        
+        <div class="player-scores" id="multiScores" style="display: none;">
+            <div class="player-score p1">
+                <div class="score">玩家 1: <span id="score1">0</span></div>
+            </div>
+            <div class="player-score p2">
+                <div class="score" id="p2Label">玩家 2: <span id="score2">0</span></div>
+            </div>
+        </div>
+        
+        <div class="grids-wrapper" id="gridsWrapper">
+            <div class="player-section" id="player1Section">
+                <div class="player-title" id="p1Title" style="display: none;">玩家 1</div>
+                <div class="grid" id="grid"></div>
+            </div>
+            <div class="player-section" id="player2Section" style="display: none;">
+                <div class="player-title" id="p2Title" style="color: #4ecdc4;">玩家 2</div>
+                <div class="grid p2" id="grid2"></div>
+            </div>
+        </div>
+        
+        <div class="info" id="gameInfo">點擊兩張卡片，翻到相同圖案即可消除</div>
+        <div class="buttons">
+            <button class="btn-restart" onclick="initGame()">重新開始</button>
+            <button class="btn-restart btn-back" onclick="backToMenu()">返回選單</button>
+        </div>
+    </div>
+    
+    <div class="winner" id="winner">
+        <div id="winnerText"></div>
+        <div class="winner-buttons">
+            <button class="btn-replay" onclick="initGame()">🔄 再玩一次</button>
+            <button class="btn-menu" onclick="backToMenu()">📋 返回選單</button>
+        </div>
+    </div>
+
+    <script>
+        const GRID_SIZE = 4;
+        
+        const emojis = ['🍎', '🍊', '🍇', '🍓', '🍑', '🥝', '🍒', '🍍'];
+        const emojis2 = ['🌟', '🌙', '☀️', '⭐', '💫', '✨', '🌈', '🔥'];
+        
+        let mode = 0;
+        let grid = [];
+        let grid2 = [];
+        let flipped = [];
+        let flipped2 = [];
+        let score = 0;
+        let score1 = 0;
+        let score2 = 0;
+        let canFlip1 = true;
+        let canFlip2 = true;
+        let isAITurn = false;
+
+        function selectMode(m) {
+            mode = m;
+            document.getElementById('modeSelect').style.display = 'none';
+            document.getElementById('gameContainer').classList.add('show');
+            
+            if (mode === 1) {
+                document.getElementById('scoreBoard').style.display = 'block';
+                document.getElementById('singleScore').style.display = 'block';
+                document.getElementById('multiScores').style.display = 'none';
+                document.getElementById('turnIndicator').style.display = 'none';
+                document.getElementById('gridsWrapper').style.display = 'block';
+                document.getElementById('player1Section').style.display = 'flex';
+                document.getElementById('player2Section').style.display = 'none';
+                document.getElementById('p1Title').style.display = 'none';
+                document.getElementById('grid').className = 'grid';
+                document.getElementById('grid').style.display = 'grid';
+                document.getElementById('grid').style.gridTemplateColumns = 'repeat(4, 80px)';
+                document.getElementById('grid').style.gridTemplateRows = 'repeat(4, 80px)';
+                document.getElementById('gameInfo').textContent = '點擊兩張卡片，翻到相同圖案即可消除';
+            } else if (mode === 2) {
+                document.getElementById('scoreBoard').style.display = 'none';
+                document.getElementById('multiScores').style.display = 'flex';
+                document.getElementById('turnIndicator').style.display = 'block';
+                document.getElementById('gridsWrapper').style.display = 'flex';
+                document.getElementById('player1Section').style.display = 'flex';
+                document.getElementById('player2Section').style.display = 'flex';
+                document.getElementById('p1Title').style.display = 'block';
+                document.getElementById('p2Title').textContent = '🤖 AI';
+                document.getElementById('p2Title').style.color = '#a29bfe';
+                document.getElementById('p2Label').innerHTML = 'AI: <span id="score2">0</span>';
+                document.getElementById('p2Label').style.color = '#a29bfe';
+                document.getElementById('grid').className = 'grid p1';
+                document.getElementById('grid').style.display = 'grid';
+                document.getElementById('grid').style.gridTemplateColumns = 'repeat(4, 70px)';
+                document.getElementById('grid').style.gridTemplateRows = 'repeat(4, 70px)';
+                document.getElementById('grid2').className = 'grid ai';
+                document.getElementById('grid2').style.display = 'grid';
+                document.getElementById('grid2').style.gridTemplateColumns = 'repeat(4, 70px)';
+                document.getElementById('grid2').style.gridTemplateRows = 'repeat(4, 70px)';
+                document.getElementById('gameInfo').textContent = '輪流翻牌，消相同圖案得分';
+            } else {
+                document.getElementById('scoreBoard').style.display = 'none';
+                document.getElementById('multiScores').style.display = 'flex';
+                document.getElementById('turnIndicator').style.display = 'block';
+                document.getElementById('gridsWrapper').style.display = 'flex';
+                document.getElementById('player1Section').style.display = 'flex';
+                document.getElementById('player2Section').style.display = 'flex';
+                document.getElementById('p1Title').style.display = 'block';
+                document.getElementById('p2Title').textContent = '玩家 2';
+                document.getElementById('p2Title').style.color = '#4ecdc4';
+                document.getElementById('p2Label').innerHTML = '玩家 2: <span id="score2">0</span>';
+                document.getElementById('p2Label').style.color = '#4ecdc4';
+                document.getElementById('grid').className = 'grid p1';
+                document.getElementById('grid').style.display = 'grid';
+                document.getElementById('grid').style.gridTemplateColumns = 'repeat(4, 70px)';
+                document.getElementById('grid').style.gridTemplateRows = 'repeat(4, 70px)';
+                document.getElementById('grid2').className = 'grid p2';
+                document.getElementById('grid2').style.display = 'grid';
+                document.getElementById('grid2').style.gridTemplateColumns = 'repeat(4, 70px)';
+                document.getElementById('grid2').style.gridTemplateRows = 'repeat(4, 70px)';
+                document.getElementById('gameInfo').textContent = '輪流翻牌，消相同圖案得分';
+            }
+            
+            initGame();
+        }
+
+        function backToMenu() {
+            mode = 0;
+            document.getElementById('modeSelect').style.display = 'flex';
+            document.getElementById('gameContainer').classList.remove('show');
+            document.getElementById('winner').classList.remove('show');
+        }
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function initGame() {
+            grid = [];
+            grid2 = [];
+            flipped = [];
+            flipped2 = [];
+            score = 0;
+            score1 = 0;
+            score2 = 0;
+            canFlip = true;
+            canFlip1 = true;
+            canFlip2 = true;
+            isAITurn = false;
+            
+            document.getElementById('score').textContent = '0';
+            document.getElementById('score1').textContent = '0';
+            document.getElementById('score2').textContent = '0';
+            document.getElementById('winner').classList.remove('show');
+            updateTurnIndicator();
+            
+            if (mode === 1) {
+                let cards = [...emojis, ...emojis];
+                shuffle(cards);
+                
+                for (let row = 0; row < GRID_SIZE; row++) {
+                    grid[row] = [];
+                    for (let col = 0; col < GRID_SIZE; col++) {
+                        grid[row][col] = { emoji: cards[row * GRID_SIZE + col], matched: false };
+                    }
+                }
+                renderGrid();
+            } else {
+                let cards1 = [...emojis, ...emojis];
+                let cards2 = [...emojis2, ...emojis2];
+                shuffle(cards1);
+                shuffle(cards2);
+                
+                for (let row = 0; row < GRID_SIZE; row++) {
+                    grid[row] = [];
+                    grid2[row] = [];
+                    for (let col = 0; col < GRID_SIZE; col++) {
+                        grid[row][col] = { emoji: cards1[row * GRID_SIZE + col], matched: false };
+                        grid2[row][col] = { emoji: cards2[row * GRID_SIZE + col], matched: false };
+                    }
+                }
+                renderGrids();
+            }
+        }
+
+        function updateTurnIndicator() {
+            const indicator = document.getElementById('turnIndicator');
+            if (mode === 1 || mode === 0) {
+                indicator.style.display = 'none';
+                return;
+            }
+            indicator.style.display = 'block';
+            if (isAITurn) {
+                indicator.textContent = '🤖 AI 思考中...';
+                indicator.style.color = '#a29bfe';
+            } else {
+                indicator.textContent = '👤 玩家 1 的回合';
+                indicator.style.color = '#ff6b6b';
+            }
+        }
+
+        function renderGrid() {
+            const gridEl = document.getElementById('grid');
+            gridEl.innerHTML = '';
+            
+            for (let row = 0; row < GRID_SIZE; row++) {
+                for (let col = 0; col < GRID_SIZE; col++) {
+                    const cell = createCell(row, col, grid, flipped);
+                    cell.onclick = () => handleClick(row, col);
+                    gridEl.appendChild(cell);
+                }
+            }
+        }
+
+        function renderGrids() {
+            renderGrid();
+            const gridEl2 = document.getElementById('grid2');
+            gridEl2.innerHTML = '';
+            
+            for (let row = 0; row < GRID_SIZE; row++) {
+                for (let col = 0; col < GRID_SIZE; col++) {
+                    const cell = createCell(row, col, grid2, flipped2);
+                    cell.onclick = () => handleClick2(row, col);
+                    gridEl2.appendChild(cell);
+                }
+            }
+        }
+
+        function createCell(row, col, gridData, flippedData) {
+            const cell = document.createElement('div');
+            cell.className = 'cell';
+            cell.style.width = '70px';
+            cell.style.height = '70px';
+            
+            const isFlipped = flippedData.some(f => f.row === row && f.col === col);
+            const isMatched = gridData[row][col].matched;
+            
+            if (isMatched) {
+                cell.classList.add('matched');
+            } else if (isFlipped) {
+                cell.classList.add('flipped');
+                cell.textContent = gridData[row][col].emoji;
+            } else {
+                cell.textContent = '❓';
+            }
+            
+            return cell;
+        }
+
+        function handleClick(row, col) {
+            if (!canFlip1 || (mode !== 1 && isAITurn)) return;
+            if (flipped.some(f => f.row === row && f.col === col)) return;
+            if (grid[row][col].matched) return;
+            
+            flipped.push({ row, col });
+            renderGrid();
+            
+            if (flipped.length === 2) {
+                canFlip1 = false;
+                checkMatch();
+            }
+        }
+
+        function handleClick2(row, col) {
+            if (!canFlip2 || (mode !== 1 && !isAITurn)) return;
+            if (flipped2.some(f => f.row === row && f.col === col)) return;
+            if (grid2[row][col].matched) return;
+            
+            flipped2.push({ row, col });
+            renderGrids();
+            
+            if (flipped2.length === 2) {
+                canFlip2 = false;
+                checkMatch2();
+            }
+        }
+
+        async function checkMatch() {
+            await sleep(300);
+            
+            const card1 = grid[flipped[0].row][flipped[0].col];
+            const card2 = grid[flipped[1].row][flipped[1].col];
+            const isMatch = card1.emoji === card2.emoji;
+            
+            if (isMatch) {
+                card1.matched = true;
+                card2.matched = true;
+                if (mode === 1) {
+                    score += 10;
+                    document.getElementById('score').textContent = score;
+                } else {
+                    score1 += 10;
+                    document.getElementById('score1').textContent = score1;
+                }
+            }
+            
+            flipped.length = 0;
+            renderGrid();
+            
+            await sleep(200);
+            
+            if (isMatch) {
+                if (mode === 2) {
+                    isAITurn = true;
+                    updateTurnIndicator();
+                    await sleep(800);
+                    makeAIMove();
+                } else if (mode === 3) {
+                    isAITurn = false;
+                    updateTurnIndicator();
+                    renderGrids();
+                }
+            } else {
+                if (mode === 2) {
+                    isAITurn = true;
+                    updateTurnIndicator();
+                    await sleep(800);
+                    makeAIMove();
+                } else if (mode === 3) {
+                    isAITurn = !isAITurn;
+                    updateTurnIndicator();
+                    renderGrids();
+                }
+            }
+            
+            canFlip1 = true;
+            checkWinner();
+        }
+
+        async function checkMatch2() {
+            await sleep(300);
+            
+            const card1 = grid2[flipped2[0].row][flipped2[0].col];
+            const card2 = grid2[flipped2[1].row][flipped2[1].col];
+            const isMatch = card1.emoji === card2.emoji;
+            
+            if (isMatch) {
+                card1.matched = true;
+                card2.matched = true;
+                score2 += 10;
+                document.getElementById('score2').textContent = score2;
+            }
+            
+            flipped2.length = 0;
+            renderGrids();
+            
+            await sleep(200);
+            
+            if (isMatch) {
+                if (mode === 2) {
+                    isAITurn = false;
+                    updateTurnIndicator();
+                } else if (mode === 3) {
+                    isAITurn = true;
+                    updateTurnIndicator();
+                }
+            } else {
+                if (mode === 2) {
+                    isAITurn = false;
+                    updateTurnIndicator();
+                } else if (mode === 3) {
+                    isAITurn = !isAITurn;
+                    updateTurnIndicator();
+                }
+            }
+            
+            canFlip2 = true;
+            checkWinner();
+        }
+
+        function makeAIMove() {
+            const availableCells = [];
+            for (let row = 0; row < GRID_SIZE; row++) {
+                for (let col = 0; col < GRID_SIZE; col++) {
+                    if (!grid2[row][col].matched && !flipped2.some(f => f.row === row && f.col === col)) {
+                        availableCells.push({ row, col, emoji: grid2[row][col].emoji });
+                    }
+                }
+            }
+            
+            if (availableCells.length < 2) return;
+            
+            let first, second;
+            
+            const useSmartMove = Math.random() > 0.5;
+            
+            if (flipped2.length === 1 && useSmartMove) {
+                const firstFlipped = flipped2[0];
+                const firstEmoji = grid2[firstFlipped.row][firstFlipped.col].emoji;
+                const match = availableCells.find(c => c.emoji === firstEmoji);
+                
+                if (match) {
+                    second = match;
+                    first = firstFlipped;
+                } else {
+                    const randomIdx = Math.floor(Math.random() * availableCells.length);
+                    first = availableCells[randomIdx];
+                    const remaining = availableCells.filter((_, i) => i !== randomIdx);
+                    second = remaining[Math.floor(Math.random() * remaining.length)];
+                }
+            } else if (useSmartMove) {
+                const emojiGroups = {};
+                availableCells.forEach(c => {
+                    if (!emojiGroups[c.emoji]) emojiGroups[c.emoji] = [];
+                    emojiGroups[c.emoji].push(c);
+                });
+                
+                let foundPair = null;
+                for (const emoji in emojiGroups) {
+                    if (emojiGroups[emoji].length >= 2) {
+                        foundPair = emojiGroups[emoji];
+                        break;
+                    }
+                }
+                
+                if (foundPair) {
+                    first = foundPair[0];
+                    second = foundPair[1];
+                } else {
+                    const randomIdx = Math.floor(Math.random() * availableCells.length);
+                    first = availableCells[randomIdx];
+                    const remaining = availableCells.filter((_, i) => i !== randomIdx);
+                    second = remaining[Math.floor(Math.random() * remaining.length)];
+                }
+            } else {
+                const randomIdx1 = Math.floor(Math.random() * availableCells.length);
+                first = availableCells[randomIdx1];
+                const remaining = availableCells.filter((_, i) => i !== randomIdx1);
+                const randomIdx2 = Math.floor(Math.random() * remaining.length);
+                second = remaining[randomIdx2];
+            }
+            
+            flipped2 = [{ row: first.row, col: first.col }];
+            renderGrids();
+            
+            setTimeout(() => {
+                flipped2.push({ row: second.row, col: second.col });
+                renderGrids();
+                
+                canFlip2 = false;
+                checkMatch2();
+            }, 500);
+        }
+
+        function checkWinner() {
+            if (mode === 1) {
+                const allMatched = grid.every(row => row.every(cell => cell.matched));
+                if (allMatched) {
+                    const winner = document.getElementById('winner');
+                    winnerText.innerHTML = `🎉 恭喜通關！<br><br>分數: ${score}`;
+                    winner.classList.add('show');
+                }
+            } else {
+                const allMatched1 = grid.every(row => row.every(cell => cell.matched));
+                const allMatched2 = grid2.every(row => row.every(cell => cell.matched));
+                
+                const winner = document.getElementById('winner');
+                
+                if (allMatched1 && allMatched2) {
+                    if (score1 > score2) {
+                        winnerText.innerHTML = mode === 2 ? '🏆 你獲勝！🏆' : '🏆 玩家 1 獲勝！🏆';
+                    } else if (score2 > score1) {
+                        winnerText.innerHTML = mode === 2 ? '🤖 AI 獲勝！🤖' : '🏆 玩家 2 獲勝！🏆';
+                    } else {
+                        winnerText.innerHTML = '🤝 平手！🤝';
+                    }
+                    winner.classList.add('show');
+                } else if (allMatched1) {
+                    winnerText.innerHTML = mode === 2 ? '🏆 你獲勝！🏆' : '🏆 玩家 1 獲勝！🏆';
+                    winner.classList.add('show');
+                } else if (allMatched2) {
+                    winnerText.innerHTML = mode === 2 ? '🤖 AI 獲勝！🤖' : '🏆 玩家 2 獲勝！🏆';
+                    winner.classList.add('show');
+                }
+            }
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+    </script>
+</body>
+</html>
